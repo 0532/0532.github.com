@@ -7,7 +7,7 @@
 <style>
   :root{
     --bg:#0c0d10; --panel:#14161a; --panel2:#1a1d22; --border:#262a31;
-    --text:#e8eaed; --muted:#9aa0a8; --accent:#7fe3b1; --accent-dark:#0d2b1c;
+    --text:#e8eaed; --muted:#9aa0a8; --accent:#a8f0c0; --accent-dark:#0d2b1c;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   body{background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;flex-direction:column}
@@ -49,6 +49,32 @@
   .zoombar button{padding:6px 14px}
   footer{display:flex;justify-content:space-between;padding:10px 22px;border-top:1px solid var(--border);color:var(--muted);font-size:13px}
   @media(max-width:860px){main{flex-direction:column}aside{width:100%;border-left:none;border-top:1px solid var(--border)}.tabs{display:none}}
+
+  .switch{position:relative;width:46px;height:26px;flex:none}
+  .switch input{opacity:0;width:100%;height:100%;position:absolute;cursor:pointer;margin:0}
+  .switch i{position:absolute;inset:0;background:#2c3038;border-radius:999px;transition:.2s;pointer-events:none}
+  .switch i:after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;top:3px;left:3px;transition:.2s}
+  .switch input:checked + i{background:var(--accent)}
+  .switch input:checked + i:after{left:23px}
+  .check{justify-content:space-between}
+  .valbox{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:2px 10px;font-family:ui-monospace,monospace}
+  input[type=range]{-webkit-appearance:none;height:6px;border-radius:3px;background:linear-gradient(to right,var(--accent) var(--fill,50%),#2c3038 var(--fill,50%))}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--accent);cursor:pointer}
+  .summary b{color:var(--accent)}
+  .stage{position:relative}
+  .zoombar{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);background:rgba(20,22,26,.92);border:1px solid var(--border);border-radius:999px;padding:6px 12px;align-items:center;gap:10px;z-index:5}
+  .zoombar button{border:none;background:none;padding:4px 8px;font-size:16px}
+  #zoomLabel{font-family:ui-monospace,monospace;cursor:pointer}
+  .modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:50;align-items:center;justify-content:center}
+  .modal{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:26px;width:min(420px,92vw)}
+  .modal h3{font-size:19px;margin-bottom:6px}
+  .modal .sub{color:var(--muted);margin-bottom:18px;font-size:14px}
+  .modal .opt{display:block;width:100%;padding:14px;margin-bottom:10px;font-size:15px}
+  .modal .cancel{border:none;background:none;color:var(--muted);width:100%}
+  .samples{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+  .samples canvas{width:100%;aspect-ratio:1;border-radius:10px;cursor:pointer;border:1px solid var(--border)}
+  body.focus aside,body.focus footer{display:none}
+  #focusBtn{position:absolute;top:18px;right:18px;z-index:5;padding:8px 12px}
 </style>
 </head>
 <body>
@@ -61,7 +87,7 @@
 </header>
 
 <main>
-  <section class="stage" id="stage">
+  <section class="stage" id="stage"><button id="focusBtn" title="专注模式 (F)">⛶</button>
     <div>
       <div class="drop" id="drop">
         <div class="big">🖼️</div>
@@ -77,13 +103,13 @@
 
   <aside>
     <h2>拼豆图纸 <button id="resetBtn">↺ 重置</button></h2>
-    <label class="check"><input type="checkbox" id="showNumbers" checked> 显示色号</label>
+    <label class="check">显示色号 <span class="switch"><input type="checkbox" id="showNumbers" checked><i></i></span></label>
     <div class="ctl">
-      <label>图纸宽度 <b><span id="wVal">80</span> 格</b></label>
+      <label>图纸宽度 <span class="valbox"><span id="wVal">80</span> 格</span></label>
       <input type="range" id="widthRange" min="16" max="140" value="80">
     </div>
     <div class="ctl">
-      <label>颜色数量 <b><span id="cVal">24</span> 色</b></label>
+      <label>颜色数量 <span class="valbox"><span id="cVal">24</span> 色</span></label>
       <input type="range" id="colorRange" min="2" max="48" value="24">
     </div>
     <div class="ctl">
@@ -95,16 +121,28 @@
     </div>
     <div class="summary" id="summary">尚未导入图片</div>
     <div class="palette" id="palette"></div>
-    <p class="hint">图纸使用独立编号和 HEX 色值。调整宽度与颜色数量后会自动重新生成；导出作品会下载带色号的 PNG 图纸。</p>
+    <p class="hint">色号为自动编号，HEX 为近似色值，实际选豆请对照实物色卡。调整宽度与颜色数量后会自动重新生成。</p><h2 style="margin-top:20px">示例图片</h2><div class="samples" id="samples"></div>
   </aside>
 </main>
 
 <footer>
   <span id="footInfo">—</span>
-  <span>🛡 本地处理，图片不会上传</span>
+  <span>🛡 本地处理，图片不会上传　·　<button id="helpBtn" style="border:none;background:none;color:var(--muted);padding:0">? 使用帮助</button></span>
 </footer>
 
 <input type="file" id="fileInput" accept="image/*" hidden>
+<div class="modal-bg" id="exportModal"><div class="modal">
+  <h3>导出作品</h3><div class="sub" id="exportSub">拼豆图纸</div>
+  <button class="opt" data-fmt="png">导出 PNG 图片</button>
+  <button class="opt" data-fmt="jpg">导出 JPG 图片</button>
+  <button class="opt" data-fmt="copy">复制图片到剪贴板</button>
+  <button class="cancel" data-close>取消</button>
+</div></div>
+<div class="modal-bg" id="helpModal"><div class="modal">
+  <h3>使用帮助</h3><div class="sub">i拼豆</div>
+  <p style="color:var(--muted);line-height:1.9;font-size:14px">导入图片：点击、拖拽或粘贴（Ctrl+V）。<br>调整图纸宽度与颜色数量，图纸实时重新生成。<br>色号按用量排序，清单给出每种颜色需要的颗数。<br>导出 PNG/JPG 图纸带色号清单，可直接照着拼。<br>按 F 进入专注模式。所有处理都在本地完成，图片不会上传。</p>
+  <button class="cancel" data-close style="margin-top:14px">关闭</button>
+</div></div>
 
 <script>
 "use strict";
@@ -176,12 +214,12 @@ function generate(){
 
 function renderPalette(){
   const {W,H} = state.grid;
-  $("summary").textContent = `${W} × ${H} 格 · 共 ${W*H} 颗 · ${state.palette.length} 色`;
+  $("summary").innerHTML = `${W} × ${H} 格 · 共 <b>${(W*H).toLocaleString()}</b> 颗 · <b>${state.palette.length}</b> 种颜色`;
   $("footInfo").textContent = `${W} × ${H} px　🎨 ${state.palette.length} 色`;
   $("palette").innerHTML = state.palette.map((p,i)=>`
     <div class="swatch"><span class="box" style="background:${p.hex}"></span>
     <span>${i+1}</span><span class="hex">${p.hex}</span>
-    <span class="cnt">${p.count} 颗</span></div>`).join("");
+    <span class="cnt">${p.count.toLocaleString()} 颗</span></div>`).join("");
 }
 
 /* ---------- 绘制图纸 ---------- */
@@ -210,6 +248,11 @@ function drawChart(canvas, cell){
       ctx.arc(cx+cell/2, cy+cell/2, cell*0.46, 0, Math.PI*2);
       ctx.fill();
       ctx.strokeStyle="rgba(0,0,0,.18)"; ctx.stroke();
+      // 中心小孔 + 高光，模拟真实拼豆
+      ctx.beginPath(); ctx.arc(cx+cell/2, cy+cell/2, cell*0.16, 0, Math.PI*2);
+      ctx.fillStyle="rgba(0,0,0,.22)"; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx+cell*0.36, cy+cell*0.34, cell*0.09, 0, Math.PI*2);
+      ctx.fillStyle="rgba(255,255,255,.35)"; ctx.fill();
     }else{
       ctx.fillRect(cx+0.5, cy+0.5, cell-1, cell-1);
     }
@@ -265,8 +308,10 @@ document.addEventListener("paste", e=>{
 /* ---------- 控件 ---------- */
 let timer;
 const regen = ()=>{ clearTimeout(timer); timer=setTimeout(generate,120); };
-$("widthRange").oninput = e=>{ $("wVal").textContent=e.target.value; regen(); };
-$("colorRange").oninput = e=>{ $("cVal").textContent=e.target.value; regen(); };
+function fillRange(el){ const pc=(el.value-el.min)/(el.max-el.min)*100; el.style.setProperty("--fill",pc+"%"); }
+$("widthRange").oninput = e=>{ $("wVal").textContent=e.target.value; fillRange(e.target); regen(); };
+$("colorRange").oninput = e=>{ $("cVal").textContent=e.target.value; fillRange(e.target); regen(); };
+fillRange($("widthRange")); fillRange($("colorRange"));
 $("showNumbers").onchange = render;
 $("shapeCircle").onclick = ()=>{ state.shape="circle"; $("shapeCircle").classList.add("primary"); $("shapeSquare").classList.remove("primary"); render(); };
 $("shapeSquare").onclick = ()=>{ state.shape="square"; $("shapeSquare").classList.add("primary"); $("shapeCircle").classList.remove("primary"); render(); };
@@ -283,6 +328,18 @@ $("resetBtn").onclick = ()=>{
 /* ---------- 导出 PNG（图纸 + 色号清单） ---------- */
 $("exportBtn").onclick = ()=>{
   if(!state.grid){ alert("请先导入图片"); return; }
+  $("exportSub").textContent = `拼豆图纸 · ${state.grid.W} × ${state.grid.H}`;
+  $("exportModal").style.display="flex";
+};
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest(".modal-bg").style.display="none");
+document.querySelectorAll(".modal-bg").forEach(m=>m.addEventListener("click",e=>{ if(e.target===m) m.style.display="none"; }));
+$("helpBtn").onclick = ()=>$("helpModal").style.display="flex";
+$("focusBtn").onclick = ()=>document.body.classList.toggle("focus");
+document.addEventListener("keydown",e=>{ if(e.key==="f"||e.key==="F") document.body.classList.toggle("focus"); });
+$("zoomLabel").onclick = ()=>{ state.zoom=1; render(); };
+document.querySelectorAll("#exportModal .opt").forEach(b=>b.onclick=async ()=>{
+  $("exportModal").style.display="none";
+  const fmt=b.dataset.fmt;
   const cell = 18;
   const chart = document.createElement("canvas");
   drawChart(chart, cell);
@@ -306,11 +363,29 @@ $("exportBtn").onclick = ()=>{
     ctx.fillText(`${i+1}  ${p.hex}`, chart.width+60, y+17);
     ctx.textAlign="right"; ctx.fillText(`${p.count} 颗`, out.width-24, y+17); ctx.textAlign="left";
   });
+  if(fmt==="copy"){
+    out.toBlob(async blob=>{
+      try{ await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]); alert("已复制到剪贴板"); }
+      catch(e){ alert("复制失败，请改用导出 PNG"); }
+    });
+    return;
+  }
   const a=document.createElement("a");
-  a.download=`拼豆图纸-${W}x${H}.png`;
-  a.href=out.toDataURL("image/png");
+  a.download=`拼豆图纸-${W}x${H}.${fmt}`;
+  a.href=out.toDataURL(fmt==="jpg"?"image/jpeg":"image/png",0.92);
   a.click();
-};
+});
+
+/* ---------- 示例图片 ---------- */
+[["🐱","#f7c873","#e2703a"],["🌄","#ffd9a0","#7b5ea7"],["🏡","#bfe3c0","#2e6b4f"],["🚀","#c9d7ff","#1b2a5e"]].forEach(([emoji,c1,c2])=>{
+  const c=document.createElement("canvas"); c.width=c.height=160;
+  const x=c.getContext("2d"), g=x.createLinearGradient(0,0,0,160);
+  g.addColorStop(0,c1); g.addColorStop(1,c2); x.fillStyle=g; x.fillRect(0,0,160,160);
+  x.font="96px serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText(emoji,80,86);
+  c.title="点击生成示例图纸";
+  c.onclick=()=>{ const img=new Image(); img.onload=()=>{ state.img=img; state.zoom=1; generate(); }; img.src=c.toDataURL(); };
+  $("samples").appendChild(c);
+});
 </script>
 </body>
 </html>
