@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>拼豆图纸生成器 · 万物像素化</title>
+<style>
+  :root{
+    --bg:#0c0d10; --panel:#14161a; --panel2:#1a1d22; --border:#262a31;
+    --text:#e8eaed; --muted:#9aa0a8; --accent:#7fe3b1; --accent-dark:#0d2b1c;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;flex-direction:column}
+  header{display:flex;align-items:center;justify-content:space-between;padding:14px 22px;border-bottom:1px solid var(--border)}
+  .logo{font-size:20px;font-weight:700;display:flex;gap:10px;align-items:center}
+  .logo .icon{color:var(--accent);font-size:24px}
+  .tabs{display:flex;gap:34px;color:var(--muted);font-size:15px}
+  .tabs span{padding:6px 2px;cursor:default}
+  .tabs .active{color:var(--accent);border-bottom:2px solid var(--accent)}
+  .actions{display:flex;gap:12px}
+  button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);padding:10px 18px}
+  button.primary{background:var(--accent);color:var(--accent-dark);border-color:var(--accent);font-weight:600}
+  button:hover{filter:brightness(1.12)}
+  main{flex:1;display:flex;min-height:0}
+  .stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;padding:28px;
+    background-image:radial-gradient(circle,#22262e 1px,transparent 1px);background-size:26px 26px}
+  .drop{border:2px dashed var(--border);border-radius:16px;padding:70px 90px;text-align:center;color:var(--muted);cursor:pointer;background:rgba(20,22,26,.6)}
+  .drop:hover,.drop.over{border-color:var(--accent);color:var(--text)}
+  .drop .big{font-size:44px;margin-bottom:14px}
+  #chartWrap{display:none;background:#fff;padding:14px;border-radius:4px;box-shadow:0 10px 40px rgba(0,0,0,.55)}
+  canvas{display:block}
+  aside{width:340px;border-left:1px solid var(--border);background:var(--panel);padding:22px;overflow-y:auto}
+  aside h2{font-size:17px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center}
+  aside h2 button{padding:4px 10px;font-size:13px;color:var(--muted)}
+  .ctl{margin-bottom:18px}
+  .ctl label{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);margin-bottom:8px}
+  .ctl label b{color:var(--text);font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .check{display:flex;align-items:center;gap:9px;font-size:15px;margin-bottom:18px;cursor:pointer}
+  .check input{width:18px;height:18px;accent-color:var(--accent)}
+  .summary{font-size:15px;margin-bottom:16px;color:var(--text)}
+  .palette{display:flex;flex-direction:column;gap:10px;margin-bottom:18px}
+  .swatch{display:flex;align-items:center;gap:12px;font-size:14px}
+  .swatch .box{width:26px;height:26px;border-radius:6px;border:1px solid var(--border);flex:none}
+  .swatch .hex{color:var(--muted);font-family:ui-monospace,monospace}
+  .swatch .cnt{margin-left:auto}
+  .hint{font-size:13px;color:var(--muted);line-height:1.7;border-top:1px solid var(--border);padding-top:14px}
+  .zoombar{display:none;gap:6px;align-items:center;justify-content:center;margin-top:16px}
+  .zoombar button{padding:6px 14px}
+  footer{display:flex;justify-content:space-between;padding:10px 22px;border-top:1px solid var(--border);color:var(--muted);font-size:13px}
+  @media(max-width:860px){main{flex-direction:column}aside{width:100%;border-left:none;border-top:1px solid var(--border)}.tabs{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><span class="icon">👾</span>万物像素化</div>
+  <nav class="tabs"><span>像素画</span><span class="active">拼豆图纸</span><span>数织</span><span>3D 浮雕</span></nav>
+  <div class="actions">
+    <button id="importBtn">⬆ 导入图片</button>
+    <button id="exportBtn" class="primary">⬇ 导出作品</button>
+  </div>
+</header>
+
+<main>
+  <section class="stage" id="stage">
+    <div>
+      <div class="drop" id="drop">
+        <div class="big">🖼️</div>
+        <div>点击或拖拽图片到这里<br><small>本地处理，图片不会上传</small></div>
+      </div>
+      <div id="chartWrap"><canvas id="chart"></canvas></div>
+      <div class="zoombar" id="zoombar">
+        <button id="zoomOut">−</button><span id="zoomLabel">100%</span><button id="zoomIn">+</button>
+        <button id="zoomFit">⛶ 适应</button>
+      </div>
+    </div>
+  </section>
+
+  <aside>
+    <h2>拼豆图纸 <button id="resetBtn">↺ 重置</button></h2>
+    <label class="check"><input type="checkbox" id="showNumbers" checked> 显示色号</label>
+    <div class="ctl">
+      <label>图纸宽度 <b><span id="wVal">80</span> 格</b></label>
+      <input type="range" id="widthRange" min="16" max="140" value="80">
+    </div>
+    <div class="ctl">
+      <label>颜色数量 <b><span id="cVal">24</span> 色</b></label>
+      <input type="range" id="colorRange" min="2" max="48" value="24">
+    </div>
+    <div class="ctl">
+      <label>豆子形状</label>
+      <div style="display:flex;gap:8px">
+        <button id="shapeCircle" class="primary" style="flex:1">圆形</button>
+        <button id="shapeSquare" style="flex:1">方形</button>
+      </div>
+    </div>
+    <div class="summary" id="summary">尚未导入图片</div>
+    <div class="palette" id="palette"></div>
+    <p class="hint">图纸使用独立编号和 HEX 色值。调整宽度与颜色数量后会自动重新生成；导出作品会下载带色号的 PNG 图纸。</p>
+  </aside>
+</main>
+
+<footer>
+  <span id="footInfo">—</span>
+  <span>🛡 本地处理，图片不会上传</span>
+</footer>
+
+<input type="file" id="fileInput" accept="image/*" hidden>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const state = { img:null, grid:null, palette:[], shape:"circle", zoom:1 };
+
+/* ---------- 颜色量化：中位切分 (Median Cut) ---------- */
+function medianCut(pixels, maxColors){
+  let boxes = [pixels];
+  while(boxes.length < maxColors){
+    // 选颜色跨度最大的盒子切分
+    let bi = -1, bestRange = -1, bestCh = 0;
+    boxes.forEach((box,i)=>{
+      if(box.length < 2) return;
+      const min=[255,255,255], max=[0,0,0];
+      for(const p of box) for(let c=0;c<3;c++){ if(p[c]<min[c])min[c]=p[c]; if(p[c]>max[c])max[c]=p[c]; }
+      for(let c=0;c<3;c++){ const r=max[c]-min[c]; if(r>bestRange){bestRange=r;bi=i;bestCh=c;} }
+    });
+    if(bi<0 || bestRange===0) break;
+    const box = boxes.splice(bi,1)[0].sort((a,b)=>a[bestCh]-b[bestCh]);
+    const mid = box.length>>1;
+    boxes.push(box.slice(0,mid), box.slice(mid));
+  }
+  return boxes.filter(b=>b.length).map(box=>{
+    const s=[0,0,0];
+    for(const p of box) for(let c=0;c<3;c++) s[c]+=p[c];
+    return s.map(v=>Math.round(v/box.length));
+  });
+}
+const dist2 = (a,b)=>{const dr=a[0]-b[0],dg=a[1]-b[1],db=a[2]-b[2];return dr*dr*0.3+dg*dg*0.59+db*db*0.11;};
+const toHex = ([r,g,b])=>"#"+[r,g,b].map(v=>v.toString(16).padStart(2,"0")).join("");
+
+/* ---------- 生成图纸数据 ---------- */
+function generate(){
+  if(!state.img) return;
+  const W = +$("widthRange").value;
+  const maxColors = +$("colorRange").value;
+  const H = Math.max(1, Math.round(W * state.img.naturalHeight / state.img.naturalWidth));
+
+  const off = document.createElement("canvas"); off.width=W; off.height=H;
+  const ctx = off.getContext("2d",{willReadFrequently:true});
+  ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H);
+  ctx.drawImage(state.img,0,0,W,H);
+  const data = ctx.getImageData(0,0,W,H).data;
+
+  const pixels=[];
+  for(let i=0;i<W*H;i++) pixels.push([data[i*4],data[i*4+1],data[i*4+2]]);
+
+  let palette = medianCut(pixels.slice(), maxColors);
+  // 每格映射到最近的调色板颜色
+  let grid = pixels.map(p=>{
+    let bi=0,bd=Infinity;
+    palette.forEach((c,i)=>{const d=dist2(p,c); if(d<bd){bd=d;bi=i;}});
+    return bi;
+  });
+  // 按用量从多到少重新编号（1 号 = 用得最多的颜色，与参考页面一致）
+  const counts = new Array(palette.length).fill(0);
+  grid.forEach(i=>counts[i]++);
+  const order = palette.map((_,i)=>i).sort((a,b)=>counts[b]-counts[a]);
+  const remap = {}; order.forEach((oldIdx,newIdx)=>remap[oldIdx]=newIdx);
+  palette = order.map(i=>palette[i]);
+  grid = grid.map(i=>remap[i]);
+  const sortedCounts = order.map(i=>counts[i]);
+
+  state.grid = {W,H,cells:grid};
+  state.palette = palette.map((c,i)=>({rgb:c,hex:toHex(c),count:sortedCounts[i]}));
+  render(); renderPalette();
+}
+
+function renderPalette(){
+  const {W,H} = state.grid;
+  $("summary").textContent = `${W} × ${H} 格 · 共 ${W*H} 颗 · ${state.palette.length} 色`;
+  $("footInfo").textContent = `${W} × ${H} px　🎨 ${state.palette.length} 色`;
+  $("palette").innerHTML = state.palette.map((p,i)=>`
+    <div class="swatch"><span class="box" style="background:${p.hex}"></span>
+    <span>${i+1}</span><span class="hex">${p.hex}</span>
+    <span class="cnt">${p.count} 颗</span></div>`).join("");
+}
+
+/* ---------- 绘制图纸 ---------- */
+function drawChart(canvas, cell){
+  const {W,H,cells} = state.grid;
+  const padL=26, padT=22;
+  canvas.width  = padL + W*cell + 8;
+  canvas.height = padT + H*cell + 8;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle="#fff"; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.font = `${Math.max(8,cell*0.42)}px sans-serif`;
+  ctx.textAlign="center"; ctx.textBaseline="middle";
+
+  // 坐标刻度（每 10 格）
+  ctx.fillStyle="#999";
+  for(let x=0;x<W;x+=10) ctx.fillText(x+1, padL+x*cell+cell/2, padT/2);
+  for(let y=0;y<H;y+=10) ctx.fillText(y+1, padL/2, padT+y*cell+cell/2);
+
+  const showNum = $("showNumbers").checked && cell>=11;
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const idx = cells[y*W+x], p = state.palette[idx];
+    const cx = padL+x*cell, cy = padT+y*cell;
+    ctx.fillStyle = p.hex;
+    if(state.shape==="circle"){
+      ctx.beginPath();
+      ctx.arc(cx+cell/2, cy+cell/2, cell*0.46, 0, Math.PI*2);
+      ctx.fill();
+      ctx.strokeStyle="rgba(0,0,0,.18)"; ctx.stroke();
+    }else{
+      ctx.fillRect(cx+0.5, cy+0.5, cell-1, cell-1);
+    }
+    if(showNum){
+      const [r,g,b]=p.rgb, lum=(r*0.3+g*0.59+b*0.11);
+      ctx.fillStyle = lum>165 ? "rgba(0,0,0,.55)" : "rgba(255,255,255,.9)";
+      ctx.fillText(idx+1, cx+cell/2, cy+cell/2+0.5);
+    }
+  }
+  // 网格线：细线每格，粗线每 10 格
+  for(let x=0;x<=W;x++){
+    ctx.strokeStyle = x%10===0 ? "rgba(0,0,0,.35)" : "rgba(0,0,0,.08)";
+    ctx.beginPath(); ctx.moveTo(padL+x*cell,padT); ctx.lineTo(padL+x*cell,padT+H*cell); ctx.stroke();
+  }
+  for(let y=0;y<=H;y++){
+    ctx.strokeStyle = y%10===0 ? "rgba(0,0,0,.35)" : "rgba(0,0,0,.08)";
+    ctx.beginPath(); ctx.moveTo(padL,padT+y*cell); ctx.lineTo(padL+W*cell,padT+y*cell); ctx.stroke();
+  }
+}
+function render(){
+  if(!state.grid) return;
+  const cell = Math.max(6, Math.round(13*state.zoom));
+  drawChart($("chart"), cell);
+  $("chartWrap").style.display="block";
+  $("drop").style.display="none";
+  $("zoombar").style.display="flex";
+  $("zoomLabel").textContent = Math.round(state.zoom*100)+"%";
+}
+
+/* ---------- 导入图片 ---------- */
+function loadFile(file){
+  if(!file || !file.type.startsWith("image/")) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = ()=>{ state.img=img; state.zoom=1; generate(); URL.revokeObjectURL(url); };
+  img.src = url;
+}
+$("importBtn").onclick = ()=>$("fileInput").click();
+$("drop").onclick = ()=>$("fileInput").click();
+$("fileInput").onchange = e=>loadFile(e.target.files[0]);
+["dragover","dragleave","drop"].forEach(ev=>{
+  document.addEventListener(ev, e=>{
+    e.preventDefault();
+    $("drop").classList.toggle("over", ev==="dragover");
+    if(ev==="drop") loadFile(e.dataTransfer.files[0]);
+  });
+});
+document.addEventListener("paste", e=>{
+  const item=[...(e.clipboardData||[]).items||[]].find(i=>i.type.startsWith("image/"));
+  if(item) loadFile(item.getAsFile());
+});
+
+/* ---------- 控件 ---------- */
+let timer;
+const regen = ()=>{ clearTimeout(timer); timer=setTimeout(generate,120); };
+$("widthRange").oninput = e=>{ $("wVal").textContent=e.target.value; regen(); };
+$("colorRange").oninput = e=>{ $("cVal").textContent=e.target.value; regen(); };
+$("showNumbers").onchange = render;
+$("shapeCircle").onclick = ()=>{ state.shape="circle"; $("shapeCircle").classList.add("primary"); $("shapeSquare").classList.remove("primary"); render(); };
+$("shapeSquare").onclick = ()=>{ state.shape="square"; $("shapeSquare").classList.add("primary"); $("shapeCircle").classList.remove("primary"); render(); };
+$("zoomIn").onclick  = ()=>{ state.zoom=Math.min(4,state.zoom*1.25); render(); };
+$("zoomOut").onclick = ()=>{ state.zoom=Math.max(0.3,state.zoom/1.25); render(); };
+$("zoomFit").onclick = ()=>{ state.zoom=1; render(); };
+$("resetBtn").onclick = ()=>{
+  state.img=null; state.grid=null; state.palette=[];
+  $("chartWrap").style.display="none"; $("zoombar").style.display="none";
+  $("drop").style.display="block"; $("palette").innerHTML="";
+  $("summary").textContent="尚未导入图片"; $("footInfo").textContent="—";
+};
+
+/* ---------- 导出 PNG（图纸 + 色号清单） ---------- */
+$("exportBtn").onclick = ()=>{
+  if(!state.grid){ alert("请先导入图片"); return; }
+  const cell = 18;
+  const chart = document.createElement("canvas");
+  drawChart(chart, cell);
+  const listW = 300, rowH = 34;
+  const out = document.createElement("canvas");
+  out.width = chart.width + listW;
+  out.height = Math.max(chart.height, state.palette.length*rowH + 70);
+  const ctx = out.getContext("2d");
+  ctx.fillStyle="#fff"; ctx.fillRect(0,0,out.width,out.height);
+  ctx.drawImage(chart,0,0);
+  const {W,H} = state.grid;
+  ctx.fillStyle="#111"; ctx.font="bold 20px sans-serif"; ctx.textAlign="left";
+  ctx.fillText("拼豆图纸", chart.width+24, 36);
+  ctx.font="15px sans-serif"; ctx.fillStyle="#555";
+  ctx.fillText(`${W} × ${H} 格 · 共 ${W*H} 颗 · ${state.palette.length} 色`, chart.width+24, 62);
+  state.palette.forEach((p,i)=>{
+    const y = 84 + i*rowH;
+    ctx.fillStyle=p.hex; ctx.fillRect(chart.width+24, y, 24, 24);
+    ctx.strokeStyle="#ccc"; ctx.strokeRect(chart.width+24, y, 24, 24);
+    ctx.fillStyle="#111"; ctx.font="15px sans-serif";
+    ctx.fillText(`${i+1}  ${p.hex}`, chart.width+60, y+17);
+    ctx.textAlign="right"; ctx.fillText(`${p.count} 颗`, out.width-24, y+17); ctx.textAlign="left";
+  });
+  const a=document.createElement("a");
+  a.download=`拼豆图纸-${W}x${H}.png`;
+  a.href=out.toDataURL("image/png");
+  a.click();
+};
+</script>
+</body>
+</html>
